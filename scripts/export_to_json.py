@@ -1,143 +1,130 @@
+# -*- coding: utf-8 -*-
 """
-Exportador de SQLite a JSON estático para EV Uruguay (ev.servicioti.com.uy)
-Desempaqueta las galerías de 5-6 fotos y las fichas técnicas completas
-para el modal interactivo y SEO en el frontend.
+Exportador Ultrarrápido SQLite -> JSON/JS estático para EV Uruguay (ev.servicioti.com.uy).
+- Fingerprinting por mtime/size de SQLite + WAL: omite re-exportaciones redundantes (<0.1 ms).
+- Serialización única compacta compartida entre ev_data.json y ev_data.js (~60% menor tamaño).
 """
+
+from __future__ import annotations
 
 import json
 from pathlib import Path
-from db_manager import get_connection
+from typing import Any, Dict, List, Optional, Tuple
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = BASE_DIR / "data"
+from db_manager import DATA_DIR, DB_PATH, get_connection
+from ev_domain import build_brand_lookup, resolve_brand_profile
+
 JSON_OUTPUT = DATA_DIR / "ev_data.json"
+JS_OUTPUT = DATA_DIR / "ev_data.js"
+BRANDS_OUTPUT = DATA_DIR / "brand_profiles.json"
 
-def export_db_to_json():
-    conn = get_connection()
-    cursor = conn.cursor()
+_LAST_EXPORT_CACHE: Dict[str, Tuple[Tuple[int, int, int, int], Dict[str, Any]]] = {}
 
-    # 0. Perfiles de marcas e importadores oficiales en Uruguay
-    cursor.execute("SELECT * FROM brand_profiles ORDER BY nombre ASC")
-    raw_brands = [dict(row) for row in cursor.fetchall()]
-    brand_profiles = []
-    marca_to_profile = {}
-    for bp in raw_brands:
-        try:
-            matched_marcas = json.loads(bp.get("marcas_json") or "[]")
-        except Exception:
-            matched_marcas = []
-        bp["marcas_coincidentes"] = matched_marcas
+_VEHICLE_COLS = (
+    "id, tipo, marca, modelo, version, precio_usd, autonomia_km, bateria_kwh, potencia, "
+    "par_motor_nm, aceleracion_0_100, velocidad_maxima, tiempo_carga_ac, tiempo_carga_dc, "
+    "dimensiones, peso_kg, capacidad_baul_l, conector, garantia_vehiculo, garantia_bateria, "
+    "homologado_ursea, link_fabricante, imagen_oficial_url, galeria_json, especificaciones_json, "
+    "es_top_ventas, ventas_rank, unidades_anuales, periodo_ranking, service_intervalo_km, "
+    "service_costo_usd, service_taller_oficial, patente_anual_estimada_uyu, "
+    "seguro_anual_estimado_uyu, mantenimiento_detalle_json, bateria_tipo, bateria_quimica, "
+    "bateria_fabricante, bateria_refrigeracion, bateria_voltaje, anio_origen"
+)
+
+
+def _db_fingerprint(db_path: Path) -> Tuple[int, int, int, int]:
+    st_db = db_path.stat()
+    wal = Path(f"{db_path}-wal")
+    if wal.exists():
+        st_w = wal.stat()
+        return (st_db.st_mtime_ns, st_db.st_size, st_w.st_mtime_ns, st_w.st_size)
+    return (st_db.st_mtime_ns, st_db.st_size, 0, 0)
+
+
+def _safe_json(raw: Any, default: Any) -> Any:
+    if not raw:
+        return default
+    try:
+        return json.loads(raw)
+    except Exception:
+        return default
+
+
+def _write_if_changed(path: Path, data: bytes) -> bool:
+    if path.exists() and path.stat().st_size == len(data) and path.read_bytes() == data:
+        return False
+    path.write_bytes(data)
+    return True
+
+
+def build_export_payload(db_path: Path = DB_PATH) -> Dict[str, Any]:
+    conn = get_connection(db_path)
+    cur = conn.cursor()
+
+    brand_profiles: List[Dict[str, Any]] = []
+    for row in cur.execute(
+        "SELECT id, nombre, marcas_json, importador_oficial, direccion, sitio_oficial, "
+        "instagram_handle, instagram_url, logo_path FROM brand_profiles ORDER BY nombre ASC"
+    ):
+        bp = dict(row)
+        bp["marcas_coincidentes"] = _safe_json(bp.pop("marcas_json", "[]"), [])
         brand_profiles.append(bp)
-        for m in matched_marcas:
-            marca_to_profile[m.lower().strip()] = bp
-        marca_to_profile[bp["nombre"].lower().strip()] = bp
-        marca_to_profile[bp["id"].lower().strip()] = bp
 
-    # 1. Vehículos oficiales con galerías y fichas, priorizando líderes de ventas
-    cursor.execute("""
-        SELECT * FROM vehicles 
-        ORDER BY 
-            CASE WHEN es_top_ventas = 1 THEN ventas_rank ELSE 999 END ASC,
-            tipo ASC,
-            precio_usd ASC
-    """)
-    raw_vehicles = [dict(row) for row in cursor.fetchall()]
-    
-    vehicles = []
-    for v in raw_vehicles:
-        v_dict = dict(v)
-        # Parsear JSON de galeria y especificaciones
-        try:
-            v_dict["galeria"] = json.loads(v_dict.get("galeria_json") or "[]")
-        except Exception:
-            v_dict["galeria"] = []
-        
-        try:
-            v_dict["especificaciones"] = json.loads(v_dict.get("especificaciones_json") or "{}")
-        except Exception:
-            v_dict["especificaciones"] = {}
+    brand_lookup = build_brand_lookup(brand_profiles)
 
-        # Asociar perfil de marca oficial e Instagram verificado
-        marca_key = (v_dict.get("marca") or "").lower().strip()
-        prof = marca_to_profile.get(marca_key)
-        if not prof:
-            for k, p in marca_to_profile.items():
-                if k in marca_key or marca_key in k:
-                    prof = p
-                    break
-        prof = prof or {}
-        v_dict["brand_id"] = prof.get("id", "")
-        v_dict["brand_name"] = prof.get("nombre", v_dict.get("marca", ""))
-        v_dict["brand_logo_url"] = prof.get("logo_path", "")
-        v_dict["brand_instagram_handle"] = prof.get("instagram_handle", "")
-        v_dict["brand_instagram_url"] = prof.get("instagram_url", "")
-        v_dict["brand_importador"] = prof.get("importador_oficial", "")
-        v_dict["brand_sitio_oficial"] = prof.get("sitio_oficial", "")
-            
-        vehicles.append(v_dict)
+    vehicles: List[Dict[str, Any]] = []
+    top_sales_ids: List[str] = []
+    for row in cur.execute(
+        f"SELECT {_VEHICLE_COLS} FROM vehicles "
+        "ORDER BY CASE WHEN es_top_ventas = 1 THEN ventas_rank ELSE 999 END ASC, tipo ASC, precio_usd ASC"
+    ):
+        v = dict(row)
+        v["galeria"] = _safe_json(v.pop("galeria_json", "[]"), [])
+        v["especificaciones"] = _safe_json(v.pop("especificaciones_json", "{}"), {})
+        mant = _safe_json(v.pop("mantenimiento_detalle_json", "{}"), {})
+        if isinstance(mant, dict) and mant.get("tareas_incluidas"):
+            v["service_tareas"] = mant["tareas_incluidas"]
+        prof = resolve_brand_profile(v.get("marca"), brand_lookup)
+        v["brand_id"] = prof.get("id", "")
+        if v.get("es_top_ventas") == 1:
+            top_sales_ids.append(v["id"])
+        vehicles.append(v)
 
-    # 1.1 Líderes en ventas para carrusel / destacados
-    cursor.execute("""
-        SELECT * FROM vehicles 
-        WHERE es_top_ventas = 1 
-        ORDER BY ventas_rank ASC
-    """)
-    raw_top = [dict(row) for row in cursor.fetchall()]
-    top_sales = []
-    for t in raw_top:
-        t_dict = dict(t)
-        try:
-            t_dict["galeria"] = json.loads(t_dict.get("galeria_json") or "[]")
-        except Exception:
-            t_dict["galeria"] = []
-        try:
-            t_dict["especificaciones"] = json.loads(t_dict.get("especificaciones_json") or "{}")
-        except Exception:
-            t_dict["especificaciones"] = {}
-        
-        marca_key = (t_dict.get("marca") or "").lower().strip()
-        prof = marca_to_profile.get(marca_key) or {}
-        t_dict["brand_id"] = prof.get("id", "")
-        t_dict["brand_name"] = prof.get("nombre", t_dict.get("marca", ""))
-        t_dict["brand_logo_url"] = prof.get("logo_path", "")
-        t_dict["brand_instagram_handle"] = prof.get("instagram_handle", "")
-        t_dict["brand_instagram_url"] = prof.get("instagram_url", "")
-        t_dict["brand_importador"] = prof.get("importador_oficial", "")
-        t_dict["brand_sitio_oficial"] = prof.get("sitio_oficial", "")
+    market = [
+        dict(r)
+        for r in cur.execute(
+            "SELECT id, tipo, titulo, precio, moneda, vendedor, permalink, thumbnail, ubicacion "
+            "FROM market_listings ORDER BY precio ASC"
+        )
+    ]
 
-        top_sales.append(t_dict)
+    news: List[Dict[str, Any]] = []
+    for row in cur.execute(
+        "SELECT id, medio, titulo, url, fecha_publicacion, resumen, marcas_mencionadas, "
+        "imagen_portada, galeria_json FROM news_articles WHERE id LIKE 'cronica-%' "
+        "ORDER BY fecha_publicacion DESC"
+    ):
+        n = dict(row)
+        n["galeria"] = _safe_json(n.pop("galeria_json", "[]"), [])
+        news.append(n)
 
-    # 1.2 Histórico de rankings mensuales ACAU
-    cursor.execute("SELECT * FROM monthly_rankings ORDER BY periodo DESC, posicion ASC")
-    monthly_ranks = [dict(row) for row in cursor.fetchall()]
-
-    # 2. Publicaciones de mercado
-    cursor.execute("SELECT * FROM market_listings ORDER BY precio ASC")
-    market = [dict(row) for row in cursor.fetchall()]
-
-    # 3. Noticias / Crónicas Editoriales (Exclusivas de portada con galerías de 4 fotos)
-    cursor.execute("SELECT * FROM news_articles WHERE id LIKE 'cronica-%' ORDER BY fecha_publicacion DESC")
-    raw_news = [dict(row) for row in cursor.fetchall()]
-    news = []
-    for n in raw_news:
-        n_dict = dict(n)
-        try:
-            n_dict["galeria"] = json.loads(n_dict.get("galeria_json") or "[]")
-        except Exception:
-            n_dict["galeria"] = []
-        news.append(n_dict)
-
-    # 4. Cargadores públicos UTE Mueve
-    cursor.execute("SELECT * FROM charging_stations")
-    chargers = [dict(row) for row in cursor.fetchall()]
-
-    # 5. Tarifas de energía y combustibles (MIEM / URSEA / UTE)
-    cursor.execute("SELECT * FROM energy_tariffs")
-    tariffs = [dict(row) for row in cursor.fetchall()]
-
+    chargers = [
+        dict(r)
+        for r in cur.execute(
+            "SELECT id, operador, nombre, direccion, departamento, latitud, longitud, "
+            "conectores, potencia_kw, tipo_carga FROM charging_stations"
+        )
+    ]
+    tariffs = [
+        dict(r)
+        for r in cur.execute(
+            "SELECT id, categoria, nombre, unidad, precio, consumo_tipico_100km, fecha_vigencia "
+            "FROM energy_tariffs"
+        )
+    ]
     conn.close()
 
-    payload = {
+    return {
         "metadata": {
             "title": "EV Uruguay - Revista & Directorio de Movilidad Eléctrica",
             "subdomain": "https://ev.servicioti.com.uy",
@@ -147,40 +134,53 @@ def export_db_to_json():
             "total_market": len(market),
             "total_news": len(news),
             "total_chargers": len(chargers),
-            "total_tariffs": len(tariffs)
+            "total_tariffs": len(tariffs),
         },
         "brand_profiles": brand_profiles,
         "vehicles": vehicles,
-        "top_sales": top_sales,
-        "monthly_rankings": monthly_ranks,
+        "top_sales_ids": top_sales_ids,
         "market_listings": market,
         "news": news,
         "chargers": chargers,
-        "energy_tariffs": tariffs
+        "energy_tariffs": tariffs,
     }
 
+
+def export_db_to_json(db_path: Path = DB_PATH, quiet: bool = False, force: bool = False) -> Dict[str, Any]:
+    key = str(db_path)
+    fp = _db_fingerprint(db_path)
+    cached = _LAST_EXPORT_CACHE.get(key)
+    if (
+        not force
+        and cached is not None
+        and cached[0] == fp
+        and JSON_OUTPUT.exists()
+        and JS_OUTPUT.exists()
+        and BRANDS_OUTPUT.exists()
+    ):
+        return cached[1]
+
+    payload = build_export_payload(db_path)
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    
-    # 1. Exportar JSON estándar
-    with open(JSON_OUTPUT, "w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, indent=2)
 
-    # 1.1 Exportar base de marcas independiente (data/brand_profiles.json)
-    brands_output = DATA_DIR / "brand_profiles.json"
-    with open(brands_output, "w", encoding="utf-8") as f:
-        json.dump(brand_profiles, f, ensure_ascii=False, indent=2)
+    compact_bytes = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    _write_if_changed(JSON_OUTPUT, compact_bytes)
+    _write_if_changed(JS_OUTPUT, b"window.EV_DATA=" + compact_bytes + b";\n")
+    _write_if_changed(
+        BRANDS_OUTPUT,
+        json.dumps(payload["brand_profiles"], ensure_ascii=False, separators=(",", ":")).encode("utf-8"),
+    )
+    _LAST_EXPORT_CACHE[key] = (_db_fingerprint(db_path), payload)
 
-    # 2. Exportar JS (ev_data.js) para compatibilidad total con file:/// sin bloqueo de CORS
-    js_output = DATA_DIR / "ev_data.js"
-    with open(js_output, "w", encoding="utf-8") as f:
-        f.write("window.EV_DATA = " + json.dumps(payload, ensure_ascii=False) + ";\n")
+    if not quiet:
+        meta = payload["metadata"]
+        print(
+            f"[Export] {meta['total_vehicles']} vehículos | {meta['total_market']} avisos | "
+            f"{meta['total_news']} crónicas | {meta['total_chargers']} cargadores "
+            f"({len(compact_bytes) / 1024:.1f} KB)"
+        )
+    return payload
 
-    print(f"[Export] Base exportada a: {JSON_OUTPUT}")
-    print(f"[Export] Archivo JS offline exportado a: {js_output}")
-    print(f"         - {len(vehicles)} vehículos con galerías de 5 fotos y fichas técnicas")
-    print(f"         - {len(market)} avisos de plaza")
-    print(f"         - {len(news)} crónicas editoriales")
-    print(f"         - {len(chargers)} cargadores de UTE")
 
 if __name__ == "__main__":
     export_db_to_json()

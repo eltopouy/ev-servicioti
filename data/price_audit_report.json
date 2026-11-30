@@ -1,128 +1,27 @@
 {
-  "timestamp": "2026-11-10 20:46:31",
+  "timestamp": "2026-11-30 20:39:31",
   "total_vehiculos_auditados": 96,
-  "alertas_noticias_encontradas": 0,
-  "discrepancias_plaza_detectadas": 12,
-  "alertas_noticias": [],
-  "discrepancias_mercado": [
+  "alertas_noticias_encontradas": 1,
+  "discrepancias_plaza_detectadas": 1,
+  "alertas_noticias": [
     {
-      "vehicle_id": "byd-han-ev",
-      "marca": "BYD",
-      "modelo": "Han",
-      "precio_catalogo_usd": 79990.0,
-      "precio_plaza_min_usd": 13990.0,
-      "precio_plaza_prom_usd": 15490.0,
-      "variacion_pct": -80.6,
-      "estado_alerta": "Oportunidad de rebaja en plaza"
-    },
+      "tipo": "alerta_noticia_precio",
+      "articulo": "IMESI 2027: Tesla actualizó los precios de Model 3 y Model Y",
+      "marcas": "Tesla",
+      "patron_detectado": "desde U$S 1.650",
+      "url": "https://ev.servicioti.com.uy/noticias/e15b76c5b09c421a1924450450be6742",
+      "fecha_deteccion": "2026-11-30 20:39:31"
+    }
+  ],
+  "discrepancias_mercado": [
     {
       "vehicle_id": "dongfeng-nammi-330",
       "marca": "Dongfeng",
       "modelo": "Nammi",
       "precio_catalogo_usd": 18990.0,
       "precio_plaza_min_usd": 17990.0,
-      "precio_plaza_prom_usd": 19990.0,
-      "variacion_pct": 5.3,
-      "estado_alerta": "Precio en plaza superior a lista oficial"
-    },
-    {
-      "vehicle_id": "dongfeng-nammi-box",
-      "marca": "Dongfeng",
-      "modelo": "Nammi",
-      "precio_catalogo_usd": 21990.0,
-      "precio_plaza_min_usd": 17990.0,
-      "precio_plaza_prom_usd": 19990.0,
-      "variacion_pct": -9.1,
-      "estado_alerta": "Oportunidad de rebaja en plaza"
-    },
-    {
-      "vehicle_id": "geely-ex5-pro",
-      "marca": "Geely",
-      "modelo": "EX5",
-      "precio_catalogo_usd": 33990.0,
-      "precio_plaza_min_usd": 27990.0,
-      "precio_plaza_prom_usd": 27990.0,
-      "variacion_pct": -17.7,
-      "estado_alerta": "Oportunidad de rebaja en plaza"
-    },
-    {
-      "vehicle_id": "kia-ev3",
-      "marca": "Kia",
-      "modelo": "EV3",
-      "precio_catalogo_usd": 43990.0,
-      "precio_plaza_min_usd": 13990.0,
-      "precio_plaza_prom_usd": 16490.0,
-      "variacion_pct": -62.5,
-      "estado_alerta": "Oportunidad de rebaja en plaza"
-    },
-    {
-      "vehicle_id": "omoda-e5",
-      "marca": "Omoda",
-      "modelo": "E5",
-      "precio_catalogo_usd": 38990.0,
-      "precio_plaza_min_usd": 25990.0,
-      "precio_plaza_prom_usd": 25990.0,
-      "variacion_pct": -33.3,
-      "estado_alerta": "Oportunidad de rebaja en plaza"
-    },
-    {
-      "vehicle_id": "tesla-model-3-long-range",
-      "marca": "Tesla",
-      "modelo": "Model 3 Highland",
-      "precio_catalogo_usd": 37990.0,
-      "precio_plaza_min_usd": 32990.0,
-      "precio_plaza_prom_usd": 32990.0,
-      "variacion_pct": -13.2,
-      "estado_alerta": "Oportunidad de rebaja en plaza"
-    },
-    {
-      "vehicle_id": "tesla-model-3-performance",
-      "marca": "Tesla",
-      "modelo": "Model 3 Highland",
-      "precio_catalogo_usd": 49990.0,
-      "precio_plaza_min_usd": 32990.0,
-      "precio_plaza_prom_usd": 32990.0,
-      "variacion_pct": -34.0,
-      "estado_alerta": "Oportunidad de rebaja en plaza"
-    },
-    {
-      "vehicle_id": "tesla-model-y-long-range",
-      "marca": "Tesla",
-      "modelo": "Model Y",
-      "precio_catalogo_usd": 41490.0,
-      "precio_plaza_min_usd": 36490.0,
-      "precio_plaza_prom_usd": 36490.0,
-      "variacion_pct": -12.1,
-      "estado_alerta": "Oportunidad de rebaja en plaza"
-    },
-    {
-      "vehicle_id": "tesla-model-y-performance",
-      "marca": "Tesla",
-      "modelo": "Model Y",
-      "precio_catalogo_usd": 53990.0,
-      "precio_plaza_min_usd": 36490.0,
-      "precio_plaza_prom_usd": 36490.0,
-      "variacion_pct": -32.4,
-      "estado_alerta": "Oportunidad de rebaja en plaza"
-    },
-    {
-      "vehicle_id": "volvo-ex30-ultra",
-      "marca": "Volvo",
-      "modelo": "EX30",
-      "precio_catalogo_usd": 52990.0,
-      "precio_plaza_min_usd": 42990.0,
-      "precio_plaza_prom_usd": 42990.0,
-      "variacion_pct": -18.9,
-      "estado_alerta": "Oportunidad de rebaja en plaza"
-    },
-    {
-      "vehicle_id": "zeekr-x",
-      "marca": "Zeekr",
-      "modelo": "X",
-      "precio_catalogo_usd": 54990.0,
-      "precio_plaza_min_usd": 13990.0,
-      "precio_plaza_prom_usd": 23990.0,
-      "variacion_pct": -56.4,
+      "precio_plaza_prom_usd": 17990.0,
+      "variacion_pct": -5.3,
       "estado_alerta": "Oportunidad de rebaja en plaza"
     }
   ],

@@ -2,3 +2,8 @@ __pycache__/
 *.pyc
 .system_generated/
 *.tmp
+.pytest_cache/
+.hypothesis/
+*.db-wal
+*.db-shm
+logs/
