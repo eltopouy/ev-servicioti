@@ -173,8 +173,8 @@ def compute_monthly_tco(
     ute = tmap.get(tariff_id, TARIFFS_BY_ID["ute_valle_trt"])
 
     km = max(1.0, float(km_mes))
-    svc_km = max(1000.0, float(service_intervalo_km or 20000.0))
-    svc_usd = max(0.0, float(service_costo_usd or 140.0))
+    svc_km = max(1000.0, float(20000.0 if service_intervalo_km is None else service_intervalo_km))
+    svc_usd = max(0.0, float(140.0 if service_costo_usd is None else service_costo_usd))
 
     # 1. Consumo energético (kWh/100km y L/100km)
     if tipo == "moto":

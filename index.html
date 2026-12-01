@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>EV Uruguay | Catálogo Oficial de Vehículos 100% Eléctricos a Batería</title>
   <meta name="description" content="Directorio definitivo, crónicas, catálogo homologado con galerías de 6 fotos en 4:5, pixel art 16-bit, precios en plaza y red de cargadores de vehículos eléctricos en Uruguay. Una publicación de ServicioTI.">
   <meta name="author" content="Andrés Franchi Ugartemendía - ServicioTI">
@@ -26,9 +27,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,700;0,900;1,400&display=swap" rel="stylesheet">
 
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="data/ev_data.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script defer src="data/ev_data.js"></script>
 
   <script type="application/ld+json">
   {
@@ -75,10 +76,47 @@
   <style>
     body { background-color: #ffffff; color: #111827; font-family: 'Inter', system-ui, sans-serif; }
     h1, h2, h3, h4, .font-editorial { font-family: 'Playfair Display', Georgia, serif; }
+    h1, h2, h3, h4 { text-wrap: balance; }
     #map { height: 440px; width: 100%; border-radius: 0.5rem; }
     .thumb-active { border-color: #111827 !important; opacity: 1 !important; }
     .image-pixelated { image-rendering: pixelated; image-rendering: crisp-edges; }
     .cv-auto { content-visibility: auto; contain-intrinsic-size: 460px; }
+    dialog:modal {
+      overscroll-behavior: contain;
+      opacity: 0;
+      transition-property: opacity, transform, display, overlay;
+      transition-duration: 0.22s;
+      transition-timing-function: ease-out;
+      transition-behavior: allow-discrete;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      dialog:modal { transform: scale(0.96); }
+      dialog[open]:where(:not([data-closing])):modal {
+        transform: scale(1);
+        @starting-style { transform: scale(0.96); }
+      }
+    }
+    dialog[open]:where(:not([data-closing])):modal {
+      opacity: 1;
+      @starting-style { opacity: 0; }
+      &::backdrop {
+        background-color: rgb(10 10 10 / 0.8);
+        @starting-style { background-color: rgb(10 10 10 / 0); }
+      }
+    }
+    dialog::backdrop {
+      overflow: hidden;
+      overscroll-behavior: contain;
+      background-color: rgb(10 10 10 / 0);
+      backdrop-filter: blur(4px);
+      transition-property: background-color, display, overlay;
+      transition-duration: 0.22s;
+      transition-timing-function: ease-out;
+      transition-behavior: allow-discrete;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      dialog:modal, dialog::backdrop { transition-duration: 0.08s; }
+    }
   </style>
 </head>
 <body class="bg-paper text-ink min-h-screen flex flex-col antialiased selection:bg-neutral-900 selection:text-white">
@@ -457,8 +495,8 @@
   </main>
 
   <!-- MODAL EDITORIAL: GALERÍA DE 6 FOTOS Y FICHA TÉCNICA PROFUNDA -->
-  <div id="vehicle-modal" class="fixed inset-0 bg-neutral-950/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-    <div class="bg-white border border-neutral-900 rounded-xl max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-2xl flex flex-col my-auto">
+  <dialog id="vehicle-modal" closedby="any" aria-labelledby="modal-title" class="m-auto bg-white border border-neutral-900 rounded-xl max-w-4xl w-[calc(100%-1.5rem)] max-h-[92vh] overflow-y-auto shadow-2xl p-0 text-left">
+    <div class="flex flex-col">
       <div class="p-4 sm:p-6 border-b border-line flex items-start justify-between bg-neutral-50 sticky top-0 z-10">
         <div class="flex items-center gap-3">
           <div class="relative shrink-0">
@@ -482,7 +520,7 @@
             <span class="text-[10px] text-muted block">Precio Oficial</span>
             <span class="text-xl sm:text-2xl font-black font-editorial text-neutral-950" id="modal-price">USD $0</span>
           </div>
-          <button onclick="closeModal()" class="w-8 h-8 rounded-full border border-line flex items-center justify-center text-neutral-500 hover:text-black hover:border-black transition text-lg font-bold">✕</button>
+          <button type="button" onclick="closeModal()" aria-label="Cerrar ficha" class="w-8 h-8 rounded-full border border-line flex items-center justify-center text-neutral-500 hover:text-black hover:border-black transition text-lg font-bold">✕</button>
         </div>
       </div>
 
@@ -511,26 +549,11 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-line text-xs">
           <div class="space-y-3">
             <h4 class="font-bold font-editorial text-sm text-neutral-900 uppercase tracking-wide border-b border-line pb-1">Rendimiento &amp; Batería</h4>
-            <div class="space-y-2 text-neutral-700">
-              <div class="flex justify-between py-1 border-b border-neutral-100"><span class="text-muted">Autonomía declarada:</span><b id="spec-range">0 km</b></div>
-              <div class="flex justify-between py-1 border-b border-neutral-100"><span class="text-muted">Capacidad de batería:</span><b id="spec-battery">0 kWh</b></div>
-              <div class="flex justify-between py-1 border-b border-neutral-100"><span class="text-muted">Potencia y motor:</span><b id="spec-power">-</b></div>
-              <div class="flex justify-between py-1 border-b border-neutral-100"><span class="text-muted">Par motor:</span><b id="spec-torque">-</b></div>
-              <div class="flex justify-between py-1 border-b border-neutral-100"><span class="text-muted">Aceleración 0-100 km/h:</span><b id="spec-accel">-</b></div>
-              <div class="flex justify-between py-1 border-b border-neutral-100"><span class="text-muted">Velocidad máxima:</span><b id="spec-topspeed">-</b></div>
-            </div>
+            <div id="spec-perf-list" class="space-y-2 text-neutral-700"></div>
           </div>
           <div class="space-y-3">
             <h4 class="font-bold font-editorial text-sm text-neutral-900 uppercase tracking-wide border-b border-line pb-1">Carga, Medidas &amp; Garantías</h4>
-            <div class="space-y-2 text-neutral-700">
-              <div class="flex justify-between py-1 border-b border-neutral-100"><span class="text-muted">Tipo de conector:</span><b id="spec-connector">-</b></div>
-              <div class="flex justify-between py-1 border-b border-neutral-100"><span class="text-muted">Tiempo de carga AC:</span><b id="spec-ac">-</b></div>
-              <div class="flex justify-between py-1 border-b border-neutral-100"><span class="text-muted">Tiempo de carga DC rápida:</span><b id="spec-dc">-</b></div>
-              <div class="flex justify-between py-1 border-b border-neutral-100"><span class="text-muted">Dimensiones:</span><b id="spec-dims">-</b></div>
-              <div class="flex justify-between py-1 border-b border-neutral-100"><span class="text-muted">Capacidad de baúl:</span><b id="spec-trunk">-</b></div>
-              <div class="flex justify-between py-1 border-b border-neutral-100"><span class="text-muted">Garantía de vehículo:</span><b id="spec-warranty-car">-</b></div>
-              <div class="flex justify-between py-1 border-b border-neutral-100"><span class="text-muted">Garantía de batería:</span><b id="spec-warranty-battery">-</b></div>
-            </div>
+            <div id="spec-charge-list" class="space-y-2 text-neutral-700"></div>
           </div>
         </div>
 
@@ -539,14 +562,7 @@
             <div class="flex items-center gap-2"><span class="text-base">🔋</span><h4 class="font-bold font-editorial text-sm text-neutral-950 uppercase tracking-wide">Arquitectura de Batería &amp; Sistema de Alto Voltaje</h4></div>
             <span id="modal-battery-badge" class="text-[10px] font-mono bg-emerald-100 text-emerald-900 border border-emerald-300 px-2 py-0.5 rounded font-bold">Alta Densidad</span>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs text-neutral-800">
-            <div class="bg-white p-3 rounded-lg border border-neutral-200 shadow-2xs"><span class="text-[10px] text-muted uppercase font-mono block">Tipo de Batería</span><b class="text-xs font-bold text-neutral-950 block mt-0.5" id="spec-bat-tipo">-</b></div>
-            <div class="bg-white p-3 rounded-lg border border-neutral-200 shadow-2xs"><span class="text-[10px] text-muted uppercase font-mono block">Química de Celdas</span><b class="text-xs font-bold text-neutral-950 block mt-0.5" id="spec-bat-quimica">-</b></div>
-            <div class="bg-white p-3 rounded-lg border border-neutral-200 shadow-2xs"><span class="text-[10px] text-muted uppercase font-mono block">Fabricante / Celdas</span><b class="text-xs font-bold text-neutral-950 block mt-0.5" id="spec-bat-fabricante">-</b></div>
-            <div class="bg-white p-3 rounded-lg border border-neutral-200 shadow-2xs"><span class="text-[10px] text-muted uppercase font-mono block">Gestión Térmica</span><b class="text-xs font-bold text-neutral-950 block mt-0.5" id="spec-bat-refrig">-</b></div>
-            <div class="bg-white p-3 rounded-lg border border-neutral-200 shadow-2xs"><span class="text-[10px] text-muted uppercase font-mono block">Arquitectura de Voltaje</span><b class="text-xs font-bold text-neutral-950 block mt-0.5" id="spec-bat-voltaje">-</b></div>
-            <div class="bg-white p-3 rounded-lg border border-neutral-200 shadow-2xs"><span class="text-[10px] text-muted uppercase font-mono block">Año de Origen</span><b class="text-xs font-bold text-neutral-950 block mt-0.5" id="spec-bat-anio">-</b></div>
-          </div>
+          <div id="spec-bat-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs text-neutral-800"></div>
         </div>
 
         <div id="modal-extra-specs" class="bg-neutral-50 p-4 rounded-lg border border-line text-xs space-y-1.5 text-neutral-700"></div>
@@ -575,7 +591,7 @@
         </a>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <!-- Pie de Página Editorial Unificado -->
   <footer class="border-t-2 border-neutral-900 bg-white py-8 text-neutral-600 text-xs mt-12">
@@ -702,7 +718,29 @@
       });
     }
 
+    const SPEC_PERF = [
+      ['spec-range', 'Autonomía declarada:', '0 km'], ['spec-battery', 'Capacidad de batería:', '0 kWh'],
+      ['spec-power', 'Potencia y motor:', '-'], ['spec-torque', 'Par motor:', '-'],
+      ['spec-accel', 'Aceleración 0-100 km/h:', '-'], ['spec-topspeed', 'Velocidad máxima:', '-']
+    ];
+    const SPEC_CHARGE = [
+      ['spec-connector', 'Tipo de conector:', '-'], ['spec-ac', 'Tiempo de carga AC:', '-'],
+      ['spec-dc', 'Tiempo de carga DC rápida:', '-'], ['spec-dims', 'Dimensiones:', '-'],
+      ['spec-trunk', 'Capacidad de baúl:', '-'], ['spec-warranty-car', 'Garantía de vehículo:', '-'],
+      ['spec-warranty-battery', 'Garantía de batería:', '-']
+    ];
+    const SPEC_BAT = [
+      ['spec-bat-tipo', 'Tipo de Batería'], ['spec-bat-quimica', 'Química de Celdas'],
+      ['spec-bat-fabricante', 'Fabricante / Celdas'], ['spec-bat-refrig', 'Gestión Térmica'],
+      ['spec-bat-voltaje', 'Arquitectura de Voltaje'], ['spec-bat-anio', 'Año de Origen']
+    ];
+
     function cacheDomRefs() {
+      const mkRow = ([id, lbl, def]) => `<div class="flex justify-between py-1 border-b border-neutral-100"><span class="text-muted">${lbl}</span><b id="${id}">${def}</b></div>`;
+      $('spec-perf-list').innerHTML = SPEC_PERF.map(mkRow).join('');
+      $('spec-charge-list').innerHTML = SPEC_CHARGE.map(mkRow).join('');
+      $('spec-bat-grid').innerHTML = SPEC_BAT.map(([id, lbl]) => `<div class="bg-white p-3 rounded-lg border border-neutral-200 shadow-2xs"><span class="text-[10px] text-muted uppercase font-mono block">${lbl}</span><b class="text-xs font-bold text-neutral-950 block mt-0.5" id="${id}">-</b></div>`).join('');
+
       $grid = $('catalog-grid');
       $marketGrid = $('market-grid');
       document.querySelectorAll('.cat-btn').forEach(b => {
@@ -718,11 +756,9 @@
         'vehicle-modal','modal-brand','modal-title','modal-version','modal-price','modal-circular-badge',
         'modal-brand-logo','modal-year-origin-chip','modal-brand-instagram-container','modal-importer-name',
         'modal-brand-actions','modal-top-sales-badge','modal-main-img','modal-view-title','modal-view-counter',
-        'modal-thumbs','spec-range','spec-battery','spec-power','spec-torque','spec-accel','spec-topspeed',
-        'spec-connector','spec-ac','spec-dc','spec-dims','spec-trunk','spec-warranty-car','spec-warranty-battery',
-        'spec-bat-tipo','spec-bat-quimica','spec-bat-fabricante','spec-bat-refrig','spec-bat-voltaje',
-        'spec-bat-anio','modal-battery-badge','modal-official-link','modal-extra-specs',
-        'modal-patente-val','modal-seguro-val','modal-service-val','modal-service-freq','modal-taller-val','modal-service-tasks'
+        'modal-thumbs','modal-battery-badge','modal-official-link','modal-extra-specs',
+        'modal-patente-val','modal-seguro-val','modal-service-val','modal-service-freq','modal-taller-val','modal-service-tasks',
+        ...SPEC_PERF.map(s => s[0]), ...SPEC_CHARGE.map(s => s[0]), ...SPEC_BAT.map(s => s[0])
       ]) { $m[k] = $(k); }
 
       for (const k of [
@@ -736,12 +772,14 @@
       ]) { $c[k] = $(k); }
     }
 
+    const byRankThenPrice = (a, b) => {
+      const rA = a.es_top_ventas ? (a.ventas_rank ?? 99) : 999;
+      const rB = b.es_top_ventas ? (b.ventas_rank ?? 99) : 999;
+      return rA !== rB ? rA - rB : (a.precio_usd ?? 0) - (b.precio_usd ?? 0);
+    };
+
     function buildCatalogPool() {
-      const sorted = [...(appData.vehicles || [])].sort((a, b) => {
-        const rA = a.es_top_ventas ? (a.ventas_rank || 99) : 999;
-        const rB = b.es_top_ventas ? (b.ventas_rank || 99) : 999;
-        return rA !== rB ? rA - rB : (a.precio_usd || 0) - (b.precio_usd || 0);
-      });
+      const sorted = (appData.vehicles || []).toSorted(byRankThenPrice);
 
       const tpl = document.createElement('template');
       byCategory = new Map([['todos', []], ['top_ventas', []]]);
@@ -988,15 +1026,16 @@
         if (!seen.has(key)) { seen.add(key); uniqueTop.push(item); }
         if (uniqueTop.length >= 10) break;
       }
-      showcaseEl.innerHTML = uniqueTop.map(v => {
+      showcaseEl.innerHTML = uniqueTop.map((v, idx) => {
         const medal = medals[v.ventas_rank] || `#${v.ventas_rank}`;
+        const imgAttrs = idx === 0 ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"';
         return `<div data-vid="${esc(v.id)}" class="bg-neutral-800/90 hover:bg-neutral-800 border border-neutral-700/80 hover:border-amber-400 p-2.5 rounded-lg transition cursor-pointer group flex flex-col justify-between">
           <div>
             <div class="flex items-center justify-between text-[11px] font-bold text-amber-300 mb-1">
               <span class="flex items-center gap-1">${medal} Top #${v.ventas_rank}</span>
               <span class="text-[9px] font-mono font-normal opacity-80">${v.unidades_anuales ? fmt(v.unidades_anuales) + ' u.' : ''}</span>
             </div>
-            <div class="h-20 w-full rounded overflow-hidden bg-neutral-900 mb-2"><img src="${esc(v.imagen_oficial_url)}" alt="${esc(v.marca)} ${esc(v.modelo)}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-300"></div>
+            <div class="h-20 w-full rounded overflow-hidden bg-neutral-900 mb-2"><img src="${esc(v.imagen_oficial_url)}" alt="${esc(v.marca)} ${esc(v.modelo)}" ${imgAttrs} class="w-full h-full object-cover group-hover:scale-105 transition duration-300"></div>
             <div class="text-[10px] text-neutral-400 uppercase font-mono tracking-wider">${esc(v.marca)}</div>
             <h4 class="text-xs font-bold font-editorial text-white group-hover:text-amber-300 transition truncate">${esc(v.modelo)}</h4>
             <div class="text-[11px] font-extrabold text-amber-400 mt-0.5">USD $${fmt(v.precio_usd)}</div>
@@ -1083,25 +1122,22 @@
       }
       $m['modal-thumbs'].innerHTML = thumbsHtml;
 
-      setText($m['spec-range'], `${v.autonomia_km} km`);
-      setText($m['spec-battery'], `${v.bateria_kwh} kWh`);
-      setText($m['spec-power'], v.potencia || '-');
-      setText($m['spec-torque'], v.par_motor_nm ? `${v.par_motor_nm} Nm` : '-');
-      setText($m['spec-accel'], v.aceleracion_0_100 || '-');
-      setText($m['spec-topspeed'], v.velocidad_maxima || '-');
-      setText($m['spec-connector'], v.conector || '-');
-      setText($m['spec-ac'], v.tiempo_carga_ac || '-');
-      setText($m['spec-dc'], v.tiempo_carga_dc || '-');
-      setText($m['spec-dims'], v.dimensiones || '-');
-      setText($m['spec-trunk'], v.capacidad_baul_l ? `${v.capacidad_baul_l} L` : '-');
-      setText($m['spec-warranty-car'], v.garantia_vehiculo || '-');
-      setText($m['spec-warranty-battery'], v.garantia_bateria || '-');
-      setText($m['spec-bat-tipo'], v.bateria_tipo || 'Batería de Iones de Litio');
-      setText($m['spec-bat-quimica'], v.bateria_quimica || 'Química estándar de litio de alta densidad');
-      setText($m['spec-bat-fabricante'], v.bateria_fabricante || 'Fabricante Homologado');
-      setText($m['spec-bat-refrig'], v.bateria_refrigeracion || 'Gestión térmica inteligente');
-      setText($m['spec-bat-voltaje'], v.bateria_voltaje || 'Arquitectura de alto voltaje');
-      setText($m['spec-bat-anio'], v.anio_origen ? `${v.anio_origen} (Lanzamiento en origen)` : 'En plaza comercial');
+      const specValues = {
+        'spec-range': `${v.autonomia_km} km`, 'spec-battery': `${v.bateria_kwh} kWh`,
+        'spec-power': v.potencia || '-', 'spec-torque': v.par_motor_nm ? `${v.par_motor_nm} Nm` : '-',
+        'spec-accel': v.aceleracion_0_100 || '-', 'spec-topspeed': v.velocidad_maxima || '-',
+        'spec-connector': v.conector || '-', 'spec-ac': v.tiempo_carga_ac || '-',
+        'spec-dc': v.tiempo_carga_dc || '-', 'spec-dims': v.dimensiones || '-',
+        'spec-trunk': v.capacidad_baul_l ? `${v.capacidad_baul_l} L` : '-',
+        'spec-warranty-car': v.garantia_vehiculo || '-', 'spec-warranty-battery': v.garantia_bateria || '-',
+        'spec-bat-tipo': v.bateria_tipo || 'Batería de Iones de Litio',
+        'spec-bat-quimica': v.bateria_quimica || 'Química estándar de litio de alta densidad',
+        'spec-bat-fabricante': v.bateria_fabricante || 'Fabricante Homologado',
+        'spec-bat-refrig': v.bateria_refrigeracion || 'Gestión térmica inteligente',
+        'spec-bat-voltaje': v.bateria_voltaje || 'Arquitectura de alto voltaje',
+        'spec-bat-anio': v.anio_origen ? `${v.anio_origen} (Lanzamiento en origen)` : 'En plaza comercial'
+      };
+      for (const [id, val] of Object.entries(specValues)) setText($m[id], val);
       setText($m['modal-battery-badge'], v.bateria_quimica ? v.bateria_quimica.split(' ')[0] : '100% Eléctrico');
       $m['modal-official-link'].href = v.link_fabricante || '#';
 
@@ -1116,7 +1152,7 @@
 
       const patVal = v.patente_anual_estimada_uyu || 0;
       const segVal = v.seguro_anual_estimado_uyu || 0;
-      const svcUsd = v.service_costo_usd || 140;
+      const svcUsd = v.service_costo_usd ?? 140;
       const svcKm = v.service_intervalo_km || 20000;
       setText($m['modal-patente-val'], patVal > 0 ? `$${fmt(patVal)} UYU / año` : 'Exento (0 UYU)');
       setText($m['modal-seguro-val'], `$${fmt(segVal)} UYU / año`);
@@ -1125,13 +1161,38 @@
       setText($m['modal-taller-val'], v.service_taller_oficial || 'Taller Oficial del Importador');
       setText($m['modal-service-tasks'], v.service_tareas || 'Diagnóstico computarizado de batería de alto voltaje, filtro de habitáculo, líquido de frenos y actualización de software.');
 
-      $m['vehicle-modal'].classList.remove('hidden');
-      document.body.style.overflow = 'hidden';
+      const dlg = $m['vehicle-modal'];
+      dlg.removeAttribute('data-closing');
+      if (!dlg.open) dlg.showModal();
     }
 
-    function closeModal() {
-      $m['vehicle-modal']?.classList.add('hidden');
-      document.body.style.overflow = 'auto';
+    let _canDispTrans;
+    function canTransitionDisplay() {
+      if (_canDispTrans !== undefined) return _canDispTrans;
+      if (!window.CSS?.supports?.('transition-behavior', 'allow-discrete') || !document.body) return false;
+      const p = document.createElement('div');
+      p.style.cssText = 'transition: display 1s allow-discrete !important; display: block;';
+      document.body.appendChild(p);
+      getComputedStyle(p).display;
+      p.style.display = 'none';
+      _canDispTrans = getComputedStyle(p).display === 'block';
+      p.remove();
+      return _canDispTrans;
+    }
+
+    async function closeModal() {
+      const dlg = $m['vehicle-modal'];
+      if (!dlg?.open) return;
+      if (!(window.CSS?.supports?.('overlay', 'auto') && canTransitionDisplay())) {
+        dlg.setAttribute('data-closing', '');
+        const anims = dlg.getAnimations({ subtree: true });
+        if (anims.length > 0) {
+          await Promise.race([Promise.allSettled(anims.map(a => a.finished)), new Promise(r => setTimeout(r, 300))]);
+        }
+        if (!dlg.hasAttribute('data-closing')) return;
+        dlg.removeAttribute('data-closing');
+      }
+      dlg.close();
     }
 
     function buildMarketPool() {
@@ -1201,8 +1262,7 @@
       ];
       let html = '';
       for (const cat of categories) {
-        const inCat = appData.vehicles.filter(v => v.tipo === cat.key)
-          .sort((a, b) => (a.es_top_ventas ? a.ventas_rank : 99) - (b.es_top_ventas ? b.ventas_rank : 99) || a.precio_usd - b.precio_usd);
+        const inCat = appData.vehicles.filter(v => v.tipo === cat.key).toSorted(byRankThenPrice);
         if (inCat.length > 0) {
           html += `<optgroup label="${cat.label}">`;
           for (const v of inCat) {
@@ -1263,14 +1323,15 @@
     function updateCalculator() {
       const slider = $c['slider-km'];
       if (!slider) return;
-      const km = Math.max(1, parseInt(slider.value, 10) || 1200);
+      const parsedKm = parseInt(slider.value, 10);
+      const km = Math.max(1, Number.isNaN(parsedKm) ? 1200 : parsedKm);
       calcState.km = km;
       setText($c['slider-val'], fmt(km) + ' km');
 
       const v = vehiclesById.get(calcState.vehicleId) || appData.vehicles[0];
       if (!v) return;
 
-      const precioUsd = v.precio_usd || 20000;
+      const precioUsd = v.precio_usd ?? 20000;
       const fuelData = tariffsMap[calcState.fuel] || DEFAULT_TARIFFS.nafta_super_95;
       const uteData = tariffsMap[calcState.tariff] || DEFAULT_TARIFFS.ute_valle_trt;
 
@@ -1312,8 +1373,8 @@
       const segEvMes = Math.round(segEvAnual / 12);
       const segIceMes = Math.round(segIceAnual / 12);
 
-      const svcKm = Math.max(1000, v.service_intervalo_km || 20000);
-      const svcUsd = v.service_costo_usd || 140;
+      const svcKm = Math.max(1000, v.service_intervalo_km ?? 20000);
+      const svcUsd = v.service_costo_usd ?? 140;
       const svcEvMes = Math.round((km / svcKm) * svcUsd * COTIZ);
       let svcIceMes;
       if (v.tipo === 'auto' || v.tipo === 'utilitario') svcIceMes = Math.max(1150, Math.round((km / 10000) * 260 * COTIZ));
@@ -1396,7 +1457,17 @@
         setText($m['modal-view-counter'], isPixel ? 'Pixel Art 16-Bit' : `Foto ${btn.dataset.idx} de ${btn.dataset.total}`);
         $m['modal-thumbs'].querySelectorAll('.modal-thumb').forEach(b => b.classList.toggle('thumb-active', b === btn));
       });
-      document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+      const dlg = $m['vehicle-modal'];
+      dlg.addEventListener('cancel', e => { e.preventDefault(); closeModal(); });
+      if (!('closedBy' in HTMLDialogElement.prototype)) {
+        const outside = e => {
+          const r = dlg.getBoundingClientRect();
+          return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        };
+        let pressedOutside = false;
+        dlg.addEventListener('pointerdown', e => { pressedOutside = outside(e); });
+        dlg.addEventListener('pointerup', e => { if (pressedOutside && outside(e)) closeModal(); });
+      }
 
       renderTopSalesShowcase();
       renderBrandPills();
@@ -1404,7 +1475,17 @@
       buildCatalogPool();
       applyCatalogFilters();
       buildMarketPool();
-      initMap();
+      const cargadoresEl = $('cargadores');
+      if ('IntersectionObserver' in window && cargadoresEl) {
+        const mapObs = new IntersectionObserver(entries => {
+          if (entries.some(e => e.isIntersecting)) { mapObs.disconnect(); initMap(); }
+        }, { rootMargin: '500px' });
+        mapObs.observe(cargadoresEl);
+        if ('requestIdleCallback' in window) requestIdleCallback(() => { mapObs.disconnect(); initMap(); }, { timeout: 300 });
+        else setTimeout(() => { mapObs.disconnect(); initMap(); }, 200);
+      } else {
+        initMap();
+      }
       initTCOCalculator();
     }
 

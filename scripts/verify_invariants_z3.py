@@ -222,6 +222,59 @@ def run_formal_z3_proofs() -> List[Tuple[str, bool, str]]:
     s.add(cont >= cuot)
     results.append(prove_z3("P9: Pago Contado (-20%) < 6 Cuotas (-10%) estrictamente ∀ p>0", s))
 
+    # -------------------------------------------------------------------------
+    # P10: Patente moto/triciclo acotada en [1400*desc, 3200*desc] y monótona en p
+    # -------------------------------------------------------------------------
+    s = Solver()
+    p1, p2, desc = Real("p1"), Real("p2"), Real("desc")
+    s.add(p1 > 0, p2 >= p1, Or(desc == 0.80, desc == 0.90, desc == 1.00))
+    raw1, raw2 = p1 * 0.015 * COTIZACION_USD_UYU, p2 * 0.015 * COTIZACION_USD_UYU
+    b1 = If(raw1 < 1400.0, 1400.0, If(raw1 > 3200.0, 3200.0, raw1))
+    b2 = If(raw2 < 1400.0, 1400.0, If(raw2 > 3200.0, 3200.0, raw2))
+    pat1, pat2 = b1 * desc, b2 * desc
+    s.add(Or(pat1 < 1400.0 * desc, pat1 > 3200.0 * desc, pat1 > pat2))
+    results.append(prove_z3("P10: Patente moto/triciclo ∈ [1400*desc, 3200*desc] y monótona ∀ p2>=p1>0", s))
+
+    # -------------------------------------------------------------------------
+    # P11: Seguro bicicleta acotado en [2800, 7500] y monótono en p
+    # -------------------------------------------------------------------------
+    s = Solver()
+    p1, p2 = Real("p1"), Real("p2")
+    s.add(p1 > 0, p2 >= p1)
+    r1, r2 = p1 * COTIZACION_USD_UYU * 0.04, p2 * COTIZACION_USD_UYU * 0.04
+    s1 = If(r1 < 2800.0, 2800.0, If(r1 > 7500.0, 7500.0, r1))
+    s2 = If(r2 < 2800.0, 2800.0, If(r2 > 7500.0, 7500.0, r2))
+    s.add(Or(s1 < 2800.0, s1 > 7500.0, s1 > s2))
+    results.append(prove_z3("P11: Seguro bicicleta ∈ [2800, 7500] UYU y monótono ∀ p2>=p1>0", s))
+
+    # -------------------------------------------------------------------------
+    # P12: Cota exacta de error de redondeo URSEA: |km_kwh * wh_km - 1000| <= 0.5*km_kwh
+    # -------------------------------------------------------------------------
+    s = Solver()
+    km_kwh, wh_km = Real("km_kwh"), Real("wh_km")
+    s.add(km_kwh > 0, wh_km - (1000.0 / km_kwh) >= -0.5, wh_km - (1000.0 / km_kwh) <= 0.5)
+    err = km_kwh * wh_km - 1000.0
+    s.add(Or(err > 0.5 * km_kwh, err < -0.5 * km_kwh))
+    results.append(prove_z3("P12: Cota exacta URSEA |km/kWh * round(1000/km/kWh) - 1000| <= 0.5*km/kWh", s))
+
+    # -------------------------------------------------------------------------
+    # P13: Monotonicidad estricta del costo TCO EV y ahorro energético respecto a km
+    # -------------------------------------------------------------------------
+    s = Solver()
+    km1, km2, ute_p, fuel_p, ev_c, ice_c, svc_km, svc_usd = (
+        Real("km1"), Real("km2"), Real("ute_p"), Real("fuel_p"),
+        Real("ev_c"), Real("ice_c"), Real("svc_km"), Real("svc_usd"),
+    )
+    s.add(km1 >= 200, km2 > km1, km2 <= 4500)
+    s.add(ute_p > 0, fuel_p > 0, ev_c > 0, ice_c > 0, svc_km >= 1000, svc_usd >= 0)
+    s.add(ev_c * ute_p < ice_c * fuel_p)
+    tot1 = (km1 / 100.0) * ev_c * ute_p + (km1 / svc_km) * svc_usd * COTIZACION_USD_UYU
+    tot2 = (km2 / 100.0) * ev_c * ute_p + (km2 / svc_km) * svc_usd * COTIZACION_USD_UYU
+    sav1 = (km1 / 100.0) * (ice_c * fuel_p - ev_c * ute_p)
+    sav2 = (km2 / 100.0) * (ice_c * fuel_p - ev_c * ute_p)
+    s.add(Or(tot2 <= tot1, sav2 <= sav1))
+    results.append(prove_z3("P13: TCO EV y ahorro energético son estrictamente crecientes en km ∀ km2>km1", s))
+
     return results
 
 
@@ -281,6 +334,31 @@ def run_live_system_invariants() -> List[Tuple[str, bool, str]]:
     sample = sanitize_text("Ver https://www.autoblog.com.uy/2026/11/a.html sobre autos en el país.")
     ok_s9 = ("https://ev.servicioti.com.uy" in sample) and ("en el país" in sample) and ("EV Uruguay.com.uy" not in sample)
     checks.append(("S9: sanitize_text preserva URL canónica y español 'en el país'", ok_s9, sample))
+
+    # S10: Paridad exacta ev_data.json == ev_data.js y esquema válido en todos los vehículos
+    json_path = BASE_DIR / "data" / "ev_data.json"
+    js_path = BASE_DIR / "data" / "ev_data.js"
+    data_json = json.loads(json_path.read_text(encoding="utf-8"))
+    js_raw = js_path.read_text(encoding="utf-8").strip()
+    prefix = "window.EV_DATA"
+    js_body = js_raw[len(prefix):].lstrip(" =").rstrip(";") if js_raw.startswith(prefix) else ""
+    data_js = json.loads(js_body) if js_body else {}
+    bad_vehicles = [
+        v.get("id") for v in data_json.get("vehicles", [])
+        if not (
+            (v.get("precio_usd") or 0) > 0
+            and (v.get("autonomia_km") or 0) > 0
+            and (v.get("bateria_kwh") or 0) > 0
+            and (v.get("service_intervalo_km") or 0) >= 1000
+            and len(v.get("galeria") or []) >= 1
+        )
+    ]
+    ok_s10 = (data_json == data_js) and (len(bad_vehicles) == 0)
+    checks.append((
+        "S10: Paridad exacta ev_data.json == ev_data.js y esquema válido en 100% de vehículos",
+        ok_s10,
+        f"vehiculos={len(data_json.get('vehicles', []))}, violaciones={len(bad_vehicles)}",
+    ))
 
     conn.close()
     return checks

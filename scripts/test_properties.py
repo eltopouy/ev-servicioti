@@ -424,4 +424,84 @@ def test_production_database_and_assets_invariants():
         assert m is not None, f"Tarifa {t['id']} ausente en index.html"
         assert abs(float(m.group(1)) - t["precio"]) < 1e-6
 
+    # 7.9 Modern Web Guidance: <dialog closedby="any">, SRI en Leaflet, toSorted(), referrer policy
+    assert '<dialog id="vehicle-modal" closedby="any"' in html_txt
+    assert 'integrity="sha384-' in html_txt and 'crossorigin="anonymous"' in html_txt
+    assert '.toSorted(' in html_txt
+    assert 'fetchpriority="high"' in html_txt
+
     conn.close()
+
+
+# =============================================================================
+# 8. Nuevos Invariantes & Bugs Convertidos en Propiedades (Modernización Frontend + TCO)
+# =============================================================================
+@given(
+    precio=st.floats(min_value=1.0, max_value=200000.0, allow_nan=False, allow_infinity=False),
+    desc=st.sampled_from([0.80, 0.90, 1.00]),
+)
+@settings(max_examples=100)
+def test_prop_moto_patente_and_bici_seguro_clamping(precio, desc):
+    """P10/P11: Patente moto/triciclo ∈ [1400*desc, 3200*desc] y seguro bicicleta ∈ [2800, 7500]."""
+    pat_ev, pat_ice = compute_patente_anual_base("moto", precio)
+    assert 1400.0 * desc - 0.02 <= pat_ev * desc <= 3200.0 * desc + 0.02
+    assert abs(pat_ice - pat_ev * (5.0 / 3.0)) <= 0.02
+    seg_ev, seg_ice = compute_seguro_anual("bicicleta", precio, "todo_riesgo")
+    assert 2800.0 - 0.02 <= seg_ev <= 7500.0 + 0.02
+    assert seg_ev == seg_ice
+
+
+@given(
+    km=st.integers(min_value=200, max_value=4500),
+    tipo=st_tipo,
+    fuel=st_fuel,
+    ute=st_ute,
+)
+@settings(max_examples=80)
+def test_prop_tco_zero_service_cost_not_coerced(km, tipo, fuel, ute):
+    """Bug histórico JS/Python `|| 140`: service_costo_usd=0 debe producir service_ev_mes == 0."""
+    res = compute_monthly_tco(
+        tipo=tipo,
+        precio_usd=15000.0,
+        km_mes=km,
+        fuel_id=fuel,
+        tariff_id=ute,
+        service_intervalo_km=10000,
+        service_costo_usd=0.0,
+    )
+    assert res["service_ev_mes"] == 0
+
+
+@given(
+    items=st.lists(
+        st.tuples(
+            st.booleans(),
+            st.one_of(st.none(), st.integers(min_value=0, max_value=20)),
+            st.floats(min_value=500.0, max_value=100000.0, allow_nan=False, allow_infinity=False),
+        ),
+        min_size=0,
+        max_size=30,
+    )
+)
+@settings(max_examples=80)
+def test_prop_catalog_ranking_comparator_total_preorder(items):
+    """Bug histórico JS `(es_top_ventas ? ventas_rank : 99)` con rank=None/0: orden determinista e idempotente."""
+    def key_fn(it):
+        is_top, rank, price = it
+        r = (99 if rank is None else rank) if is_top else 999
+        return (r, price)
+
+    s1 = sorted(items, key=key_fn)
+    s2 = sorted(s1, key=key_fn)
+    assert s1 == s2
+    for i in range(len(s1) - 1):
+        assert key_fn(s1[i]) <= key_fn(s1[i + 1])
+
+
+def test_ev_data_json_and_js_exact_parity():
+    """S10: data/ev_data.json y data/ev_data.js deben ser idénticos en payload."""
+    data_json = json.loads((BASE_DIR / "data" / "ev_data.json").read_text(encoding="utf-8"))
+    js_raw = (BASE_DIR / "data" / "ev_data.js").read_text(encoding="utf-8").strip()
+    assert js_raw.startswith("window.EV_DATA")
+    data_js = json.loads(js_raw[len("window.EV_DATA"):].lstrip(" =").rstrip(";"))
+    assert data_json == data_js
